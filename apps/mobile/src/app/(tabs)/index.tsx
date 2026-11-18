@@ -177,30 +177,53 @@ export default function HomeScreen() {
             <View style={[styles.headerRow, { marginTop: spacing.xs, minHeight: minTouchTarget }]}>
               <Logo variant="lockup" height={32} />
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Toggle senior elderly mode"
-                onPress={toggleMode}
-                style={[
-                  styles.modeButton,
-                  {
-                    backgroundColor: isElderly ? colors.primary : colors.surface,
-                    borderColor: colors.border,
-                    borderWidth: borders.width,
-                    borderRadius: radii.sm,
-                    paddingHorizontal: spacing.xs,
-                    minHeight: 30,
-                  },
-                ]}
-              >
-                <Text
-                  variant="caption"
-                  color={isElderly ? 'surface' : 'ink'}
-                  weight="semiBold"
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Nurse Station dashboard"
+                  onPress={() => router.push('/features/nurse' as any)}
+                  style={[
+                    styles.modeButton,
+                    {
+                      backgroundColor: colors.sageTint,
+                      borderColor: colors.primary,
+                      borderWidth: borders.width,
+                      borderRadius: radii.sm,
+                      paddingHorizontal: spacing.xs,
+                      minHeight: 30,
+                    },
+                  ]}
                 >
-                  {isElderly ? 'Elderly: ON' : 'Senior UI'}
-                </Text>
-              </Pressable>
+                  <Text variant="caption" color="primary" weight="bold">
+                    Nurse Station →
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Toggle senior elderly mode"
+                  onPress={toggleMode}
+                  style={[
+                    styles.modeButton,
+                    {
+                      backgroundColor: isElderly ? colors.primary : colors.surface,
+                      borderColor: colors.border,
+                      borderWidth: borders.width,
+                      borderRadius: radii.sm,
+                      paddingHorizontal: spacing.xs,
+                      minHeight: 30,
+                    },
+                  ]}
+                >
+                  <Text
+                    variant="caption"
+                    color={isElderly ? 'surface' : 'ink'}
+                    weight="semiBold"
+                  >
+                    {isElderly ? 'Elderly: ON' : 'Senior UI'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
 
             {/* 1b. "Viewing: Name" Row (opens Person Switcher Sheet) */}

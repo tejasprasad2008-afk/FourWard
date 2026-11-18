@@ -22,13 +22,13 @@ export interface PatientProfile {
 export const DEFAULT_PATIENT_PROFILE: PatientProfile = {
   hasCompletedOnboarding: false,
   language: 'en',
-  name: 'Tejas',
-  ageGroup: 'under_35',
+  name: 'Kiran Verma (38)',
+  ageGroup: '35_59',
   setting: 'urban',
   conditions: ['none'],
   maternalStatus: 'none',
   schemeCard: 'aarogyasri',
-  emergencyPhone: '9849028143',
+  emergencyPhone: '9876543210',
 };
 
 let memoryProfile: PatientProfile | null = null;

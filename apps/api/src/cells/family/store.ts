@@ -42,10 +42,10 @@ export class FamilyStore {
   private managedPersons: ManagedPerson[] = [
     {
       id: 'patient_std_01',
-      name: 'Tejas',
+      name: 'Kiran Verma (38)',
       relation: 'Self',
       ageBand: 'adult',
-      phone: '+91 98490 28143',
+      phone: '+91 98765 43210',
       isOwner: true,
       status: 'active',
       permissions: {
@@ -55,8 +55,36 @@ export class FamilyStore {
       linkedSince: 'Primary account',
     },
     {
+      id: 'person_sunita',
+      name: 'Sunita Verma (35)',
+      relation: 'Spouse',
+      ageBand: 'adult',
+      phone: '+91 98765 43211',
+      isOwner: false,
+      status: 'active',
+      permissions: {
+        canBookVisits: true,
+        canViewRecords: true,
+      },
+      linkedSince: '04 Jan 2026',
+    },
+    {
+      id: 'person_saraswathi',
+      name: 'Saraswathi Verma (68)',
+      relation: 'Grandmother',
+      ageBand: 'senior',
+      phone: '+91 98765 43212',
+      isOwner: false,
+      status: 'active',
+      permissions: {
+        canBookVisits: true,
+        canViewRecords: true,
+      },
+      linkedSince: '18 Dec 2025',
+    },
+    {
       id: 'person_arjun',
-      name: 'Arjun Prasad',
+      name: 'Aarav Verma (11)',
       relation: 'Son',
       ageBand: 'child',
       isOwner: false,
@@ -66,20 +94,6 @@ export class FamilyStore {
         canViewRecords: true,
       },
       linkedSince: '12 Jan 2026',
-    },
-    {
-      id: 'person_lakshmi',
-      name: 'Lakshmi Prasad',
-      relation: 'Spouse',
-      ageBand: 'adult',
-      phone: '+91 98481 99120',
-      isOwner: false,
-      status: 'active',
-      permissions: {
-        canBookVisits: true,
-        canViewRecords: true,
-      },
-      linkedSince: '04 Jan 2026',
     },
   ];
 

@@ -21,14 +21,13 @@ SplashScreen.preventAutoHideAsync();
 
 function RootContent() {
   const [profile, setProfile] = useState<PatientProfile | null>(null);
-  const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+  // Presentation mode: always start from setup / language selection on every app launch
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(true);
 
   useEffect(() => {
     getPatientProfile().then((p) => {
       setProfile(p);
-      if (!p.hasCompletedOnboarding) {
-        setIsOnboardingVisible(true);
-      }
+      setIsOnboardingVisible(true);
     });
   }, []);
 
@@ -49,6 +48,7 @@ function RootContent() {
         <Stack.Screen name="features/diet" />
         <Stack.Screen name="features/maternal" />
         <Stack.Screen name="features/family" />
+        <Stack.Screen name="features/nurse" />
         <Stack.Screen name="dev/styleguide" />
         <Stack.Screen name="dev/stress" />
       </Stack>

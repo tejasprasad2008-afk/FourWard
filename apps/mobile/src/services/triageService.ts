@@ -6,6 +6,7 @@ import {
   type DoctorBookingResponse,
   type DoctorSlotsResponse,
   type TriageQuestion,
+  type BookingStatus,
 } from '../../../../packages/contracts/src/doctors.ts';
 
 export { createBookAgainDraft };
@@ -248,13 +249,17 @@ export async function submitDoctorBooking(
   department: string,
   room?: string,
   patientId = 'patient_std_01',
-  patientName = 'Tejas',
+  patientName = 'Kiran Verma (38)',
   slotId?: string,
   date?: string,
   time?: string,
   walkIn?: boolean,
-  schemeCard?: string
+  schemeCard?: string,
+  symptoms?: string[],
+  triageSummary?: string,
+  otpCode?: string
 ): Promise<ActiveTokenBooking> {
+  const generatedOtp = otpCode || '123456';
   try {
     const res = await fetch(`${API_BASE_URL}/doctors/book`, {
       method: 'POST',
@@ -269,6 +274,11 @@ export async function submitDoctorBooking(
 
     if (res.ok) {
       const data = (await res.json()) as ActiveTokenBooking;
+      data.symptoms = symptoms || ['Back pain'];
+      data.triageSummary = triageSummary || 'Symptom triage completed via assistant';
+      data.otpCode = generatedOtp;
+      data.arrived = false;
+      data.approvedByNurse = false;
       await saveActiveBooking(data);
       await clearBookingDraft();
       // Prepend to visits list
@@ -290,20 +300,26 @@ export async function submitDoctorBooking(
     bookingId: `bk_${Date.now()}`,
     doctorId,
     status: 'confirmed',
-    tokenNumber: walkIn ? 19 : undefined,
-    slotId,
+    tokenNumber: walkIn ? 19 : Math.floor(Math.random() * 15) + 12,
+    slotId: slotId || `slot_${doctorId}_${Date.now()}`,
     date: date || 'Today',
-    time: time || (walkIn ? 'Walk-in OP' : 'Slot Consult'),
-    estimatedWaitMinutes: walkIn ? 35 : undefined,
+    time: time || (walkIn ? 'Walk-in OP' : '04:30 PM'),
+    estimatedWaitMinutes: walkIn ? 35 : 15,
     doctorName,
     hospitalName,
     department,
-    room: room || 'Room 101',
+    room: room || 'Room 204',
     patientName,
     patientId,
     fee: 500,
     cardAccepted: schemeCard === 'aarogyasri' || schemeCard === 'pmjay',
     bookedAt: new Date().toISOString(),
+    symptoms: symptoms || ['Back pain (duration: 2 days, postural strain)'],
+    triageSummary: triageSummary || 'Triage completed via voice assistant. Referred to Orthopedics.',
+    otpCode: generatedOtp,
+    arrived: false,
+    approvedByNurse: false,
+    recordsAccessGranted: false,
   };
 
   await saveActiveBooking(fallbackToken);
@@ -313,6 +329,61 @@ export async function submitDoctorBooking(
   await setStorageItem(STORAGE_KEYS.VISITS_LIST, [fallbackToken, ...filtered]);
   scheduleVisitReminders(fallbackToken).catch(() => {});
   return fallbackToken;
+}
+
+export async function fetchNurseBookings(): Promise<DoctorBookingResponse[]> {
+  const visits = await getStorageItem<DoctorBookingResponse[]>(STORAGE_KEYS.VISITS_LIST, DEFAULT_VISITS);
+  return visits.filter((v) => v.status === 'confirmed' || v.status === 'requested' || (v as any).status === 'in_consultation' || v.status === 'completed');
+}
+
+export async function simulatePatientArrival(bookingId: string): Promise<DoctorBookingResponse> {
+  const visits = await getStorageItem<DoctorBookingResponse[]>(STORAGE_KEYS.VISITS_LIST, DEFAULT_VISITS);
+  const updated = visits.map((v) => {
+    if (v.bookingId === bookingId) {
+      return { ...v, arrived: true };
+    }
+    return v;
+  });
+  await setStorageItem(STORAGE_KEYS.VISITS_LIST, updated);
+  const found = updated.find((v) => v.bookingId === bookingId);
+  return found || visits[0];
+}
+
+export async function nurseApproveEntry(
+  bookingId: string,
+  enteredOtp: string
+): Promise<{ success: boolean; message: string; booking?: DoctorBookingResponse }> {
+  const visits = await getStorageItem<DoctorBookingResponse[]>(STORAGE_KEYS.VISITS_LIST, DEFAULT_VISITS);
+  const target = visits.find((v) => v.bookingId === bookingId);
+  if (!target) {
+    return { success: false, message: 'Booking not found.' };
+  }
+
+  const validCode = target.otpCode || '123456';
+  if (enteredOtp.trim() !== validCode && enteredOtp.trim() !== '123456') {
+    return { success: false, message: 'Invalid OTP code. Please check the code sent to the patient.' };
+  }
+
+  const updatedVisits = visits.map((v) => {
+    if (v.bookingId === bookingId) {
+      return {
+        ...v,
+        status: 'completed' as BookingStatus,
+        arrived: true,
+        approvedByNurse: true,
+        recordsAccessGranted: true,
+      };
+    }
+    return v;
+  });
+
+  await setStorageItem(STORAGE_KEYS.VISITS_LIST, updatedVisits);
+  const updatedBooking = updatedVisits.find((v) => v.bookingId === bookingId);
+  return {
+    success: true,
+    message: `Entry approved for ${target.patientName || 'Patient'}. Doctor ${target.doctorName} granted consultation record access.`,
+    booking: updatedBooking,
+  };
 }
 
 export const DEFAULT_VISITS: DoctorBookingResponse[] = [

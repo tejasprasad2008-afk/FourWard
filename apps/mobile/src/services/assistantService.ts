@@ -24,8 +24,96 @@ export interface AssistantProposal {
 export interface AssistantResponse {
   isEmergency: boolean;
   reply: string;
+  spokenReply?: string;
   immediateAction?: AssistantImmediateAction | null;
   proposal?: AssistantProposal | null;
+}
+
+const OPENROUTER_API_KEY = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY;
+const OPENROUTER_MODEL = process.env.EXPO_PUBLIC_OPENROUTER_MODEL || 'openrouter/free';
+
+async function queryOpenRouter(msg: string): Promise<AssistantResponse | null> {
+  if (!OPENROUTER_API_KEY || OPENROUTER_API_KEY.includes('your-actual-api-key') || OPENROUTER_API_KEY.length < 10) {
+    return null;
+  }
+
+  const systemPrompt = `You are FourWard AI Assistant, an authorized hospital assistant for FourWard India.
+Your mission is to perform clinical triage and operate hospital appointments, medicines, and reminders for the patient.
+
+RULES:
+1. When the patient mentions a symptom like "I have back pain" or "knee pain" or "headache":
+   - Ask clarifying questions: What is the cause (injury/strain)? What are the exact symptoms? How long (duration)?
+   - Propose an appointment strictly in this voice format:
+     "Would you like to book an appointment with an [department] specialist in [hospital] at [time slot available] with [doctor name]?"
+   - For back pain/spine, department is "Orthopedics", hospital is "City Care Hospital", doctor is "Dr. Vikram Malhotra", time is "04:30 PM", room "Room 204".
+   - Set "spokenReply" to that exact question.
+   - Attach proposal for "book_appointment" with doctorId "doc_ortho_01", doctorName "Dr. Vikram Malhotra", department "Orthopedics", hospitalName "City Care Hospital", time "04:30 PM", room "Room 204", symptoms: ["Back pain"], targetRoute: "/(tabs)/doctors".
+2. When the patient confirms ("yes", "sure", "book it", "please do"):
+   - Set "spokenReply" to "Okay, booking your slot now."
+   - Set "reply" to "Okay, booking your slot now. Your token and slot will be locked and sent to the nurse station."
+   - Attach proposal for "book_appointment" so the booking completes.
+3. When the patient declines ("no", "different hospital", "different time", "different doctor"):
+   - Set "spokenReply" to "Understood. Would you prefer a different time, doctor, or hospital?"
+   - Suggest alternative options (e.g. Dr. K. Srinivas at Deccan Health Institute at 03:00 PM).
+4. Output STRICT JSON only:
+{
+  "isEmergency": false,
+  "reply": "string",
+  "spokenReply": "string",
+  "proposal": {
+    "id": "prop_1",
+    "toolName": "book_appointment",
+    "title": "string",
+    "summary": "string",
+    "args": { "doctorId": "doc_ortho_01", "doctorName": "Dr. Vikram Malhotra", "department": "Orthopedics", "hospitalName": "City Care Hospital", "time": "04:30 PM", "room": "Room 204", "symptoms": ["Back pain"] },
+    "targetRoute": "/(tabs)/doctors"
+  } | null
+}`;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+        'HTTP-Referer': 'https://fourward.health',
+        'X-Title': 'FourWard Assistant',
+      },
+      body: JSON.stringify({
+        model: OPENROUTER_MODEL,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: msg },
+        ],
+        temperature: 0.2,
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (res.ok) {
+      const data = await res.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (content) {
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          return {
+            isEmergency: Boolean(parsed.isEmergency),
+            reply: parsed.reply || content,
+            spokenReply: parsed.spokenReply || parsed.reply || content,
+            proposal: parsed.proposal || null,
+            immediateAction: parsed.immediateAction || null,
+          };
+        }
+      }
+    }
+  } catch {
+    // OpenRouter fallback
+  }
+  return null;
 }
 
 export async function executeAssistantAction(
@@ -45,22 +133,27 @@ export async function executeAssistantAction(
 
   if (toolName === 'book_appointment') {
     const booking = await submitDoctorBooking(
-      args.doctorId || 'doc_cardio_01',
-      args.doctorName || 'Dr. P. V. Ramana Rao',
+      args.doctorId || 'doc_ortho_01',
+      args.doctorName || 'Dr. Vikram Malhotra',
       args.hospitalName || 'City Care Hospital',
-      args.department || 'Cardiology',
+      args.department || 'Orthopedics',
       args.room || 'Room 204',
       args.patientId || 'patient_std_01',
-      args.patientName || 'Patient',
-      args.slotId || 'slot_cardio_today_1630',
+      args.patientName || 'Kiran Verma (38)',
+      args.slotId || 'slot_ortho_today_1630',
       args.date || 'Today',
-      args.time || '4:30 PM'
+      args.time || '04:30 PM',
+      false,
+      'aarogyasri',
+      args.symptoms || ['Back pain (duration: 2 days, postural strain)'],
+      args.triageSummary || 'AI Assistant Voice Triage • Referred to Orthopedics',
+      args.otpCode || '123456'
     );
     const checklist = await syncChecklistWithBookings();
     return {
       success: true,
       result: { booking, checklist },
-      receipt: `Confirmed appointment with Dr. ${booking.doctorName} for ${booking.patientName} (${booking.date} · ${booking.time}). Carry checklist updated.`,
+      receipt: `Confirmed appointment with Dr. ${booking.doctorName} for ${booking.patientName} (${booking.date} · ${booking.time}). Slot locked. Nurse Station updated. OTP Code: ${booking.otpCode || '123456'}.`,
     };
   }
 
@@ -122,6 +215,12 @@ export async function sendAssistantMessage(
     };
   }
 
+  // 1. Query OpenRouter AI first if configured
+  const openRouterRes = await queryOpenRouter(msg);
+  if (openRouterRes) {
+    return openRouterRes;
+  }
+
   // Attempt sync with backend Spine assistant
   try {
     const controller = new AbortController();
@@ -139,6 +238,88 @@ export async function sendAssistantMessage(
     }
   } catch {
     // API offline - fallback to local rules
+  }
+
+  // Clinical Triage: Back Pain / Joint / Ortho symptoms
+  if (/\b(?:back\s*pain|spine|lumbar|knee\s*pain|joint\s*pain|ortho|bone)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with an Orthopedics specialist in City Care Hospital at 4:30 PM with Dr. Vikram Malhotra?';
+    return {
+      isEmergency: false,
+      reply: `I have noted your symptoms: Back pain (possible postural strain). \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_ortho_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. Vikram Malhotra',
+        summary: 'Orthopedics Room 204 at City Care Hospital (Fee ₹400 • Today at 04:30 PM)',
+        args: {
+          doctorId: 'doc_ortho_01',
+          doctorName: 'Dr. Vikram Malhotra',
+          hospitalName: 'City Care Hospital',
+          department: 'Orthopedics',
+          room: 'Room 204',
+          time: '04:30 PM',
+          symptoms: ['Back pain', 'Postural strain', 'Duration: 2 days'],
+          triageSummary: 'Back pain triage completed via AI Assistant. Referred to Orthopedics.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
+  }
+
+  // Patient Confirmation: "Yes", "Sure", "Book it"
+  if (/^(?:yes|yeah|yep|sure|ok|okay|please\s*do|confirm|book\s*it|go\s*ahead)\b/i.test(lower)) {
+    const spoken = 'Okay, booking your slot now.';
+    return {
+      isEmergency: false,
+      reply: 'Okay, booking your slot now. Your token and slot will be locked and sent to the nurse station.',
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_confirm_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Confirm Appointment Booking',
+        summary: 'Orthopedics with Dr. Vikram Malhotra at City Care Hospital (Today • 04:30 PM)',
+        args: {
+          doctorId: 'doc_ortho_01',
+          doctorName: 'Dr. Vikram Malhotra',
+          hospitalName: 'City Care Hospital',
+          department: 'Orthopedics',
+          room: 'Room 204',
+          time: '04:30 PM',
+          symptoms: ['Back pain', 'Postural strain'],
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
+  }
+
+  // Patient Decline / Change: "No", "Different time / doctor / hospital"
+  if (/\b(?:no|not\s*now|change|different\s*hospital|different\s*doctor|different\s*time|other\s*slot)\b/i.test(lower)) {
+    const spoken = 'Understood. Would you prefer a different time, doctor, or hospital? We also have Dr. K. Srinivas at Deccan Health Institute at 3:00 PM.';
+    return {
+      isEmergency: false,
+      reply: spoken,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_alt_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Alternative Slot: Dr. K. Srinivas (Internal Medicine)',
+        summary: 'Deccan Health Institute (Fee ₹450 • Today at 03:00 PM)',
+        args: {
+          doctorId: 'doc_genmed_02',
+          doctorName: 'Dr. K. Srinivas',
+          hospitalName: 'Deccan Health Institute',
+          department: 'Internal Medicine',
+          room: 'Room 102',
+          time: '03:00 PM',
+          symptoms: ['General medical consultation'],
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
   }
 
   // Fallback local proposals

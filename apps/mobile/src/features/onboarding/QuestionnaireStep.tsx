@@ -38,13 +38,13 @@ export function QuestionnaireStep({
 
   // Questionnaire form state
   const [stepIndex, setStepIndex] = useState(0); // 0 to 4
-  const [name, setName] = useState('Tejas');
-  const [ageGroup, setAgeGroup] = useState<AgeGroup>('under_35');
+  const [name, setName] = useState('Kiran Verma (38)');
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>('35_59');
   const [setting, setSetting] = useState<LivingSetting>('urban');
   const [conditions, setConditions] = useState<string[]>(['none']);
   const [maternalStatus, setMaternalStatus] = useState<MaternalStatus>('none');
   const [schemeCard, setSchemeCard] = useState<SchemeCard>('aarogyasri');
-  const [emergencyPhone, setEmergencyPhone] = useState('9849028143');
+  const [emergencyPhone, setEmergencyPhone] = useState('9876543210');
 
   const handleAgeSelect = (age: AgeGroup) => {
     setAgeGroup(age);
@@ -70,6 +70,21 @@ export function QuestionnaireStep({
     }
   };
 
+  const handleQuickComplete = () => {
+    const profile: PatientProfile = {
+      hasCompletedOnboarding: true,
+      language,
+      name: name.trim() || 'Kiran Verma (38)',
+      ageGroup,
+      setting,
+      conditions,
+      maternalStatus,
+      schemeCard,
+      emergencyPhone: emergencyPhone.trim() || '9876543210',
+    };
+    onComplete(profile);
+  };
+
   const handleNext = () => {
     if (stepIndex < 4) {
       setStepIndex((prev) => prev + 1);
@@ -78,7 +93,7 @@ export function QuestionnaireStep({
       const profile: PatientProfile = {
         hasCompletedOnboarding: true,
         language,
-        name: name.trim() || 'Tejas',
+        name: name.trim() || 'Kiran Verma (38)',
         ageGroup,
         setting,
         conditions,
@@ -136,9 +151,31 @@ export function QuestionnaireStep({
             </Text>
           </Pressable>
 
-          <Text variant="caption" color="muted" weight="semiBold">
-            {t.stepIndicator(stepIndex + 1, 5)}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Skip to home with placeholder profile"
+              onPress={handleQuickComplete}
+              style={({ pressed }) => [
+                {
+                  opacity: pressed ? 0.7 : 1,
+                  paddingVertical: 4,
+                  paddingHorizontal: 8,
+                  borderRadius: radii.sm,
+                  backgroundColor: colors.sageTint,
+                  borderWidth: borders.width,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text variant="caption" color="primary" weight="bold">
+                Skip to Home →
+              </Text>
+            </Pressable>
+            <Text variant="caption" color="muted" weight="semiBold">
+              {t.stepIndicator(stepIndex + 1, 5)}
+            </Text>
+          </View>
         </View>
 
         {/* Step Progress Bar (5 flat segments) */}

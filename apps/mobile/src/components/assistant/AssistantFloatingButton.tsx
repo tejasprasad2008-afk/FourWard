@@ -25,6 +25,11 @@ import { fetchManagedPersons } from '../../services/familyService';
 import { getPatientProfile } from '../../features/onboarding/onboardingStorage';
 import { getDoctorsByDepartment } from '../../services/doctorsData';
 import { fetchDoctorSlots } from '../../services/triageService';
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent,
+} from 'expo-speech-recognition';
+import * as Speech from 'expo-speech';
 
 const QUICK_PROMPTS = [
   'Book a cardiologist',
@@ -69,6 +74,27 @@ export function AssistantFloatingButton() {
   ]);
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  // Native speech recognition event hooks
+  useSpeechRecognitionEvent('result', (event) => {
+    const transcript = event.results[0]?.transcript;
+    if (transcript) {
+      setInputText(transcript);
+    }
+  });
+
+  useSpeechRecognitionEvent('start', () => {
+    setIsListening(true);
+  });
+
+  useSpeechRecognitionEvent('end', () => {
+    setIsListening(false);
+    inputRef.current?.focus();
+  });
+
+  useSpeechRecognitionEvent('error', () => {
+    setIsListening(false);
+  });
 
   // Flow 1: Book a cardiologist (Dynamic from Family, Doctors, and Slots stores)
   const startCardiologistFlow = async () => {
@@ -467,6 +493,14 @@ export function AssistantFloatingButton() {
           },
         ]);
       }
+
+      // Voice output via expo-speech
+      const voiceText = response.spokenReply || response.reply;
+      if (voiceText) {
+        try {
+          Speech.speak(voiceText, { language: 'en-IN', rate: 0.95 });
+        } catch {}
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -481,12 +515,34 @@ export function AssistantFloatingButton() {
     }
   };
 
-  const handleMicToggle = () => {
+  const handleMicToggle = async () => {
     if (isListening) {
+      try {
+        ExpoSpeechRecognitionModule?.stop();
+      } catch {}
       setIsListening(false);
       return;
     }
 
+    try {
+      if (ExpoSpeechRecognitionModule?.requestPermissionsAsync) {
+        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+        if (perm.granted) {
+          setIsListening(true);
+          ExpoSpeechRecognitionModule.start({
+            lang: 'en-IN',
+            interimResults: true,
+            maxAlternatives: 1,
+            continuous: false,
+          });
+          return;
+        }
+      }
+    } catch {
+      // Native module not linked (e.g. running in Expo Go without native build)
+    }
+
+    // Fallback simulation when running inside Expo Go sandbox
     setIsListening(true);
     setTimeout(() => {
       setInputText('Book a cardiologist');
@@ -518,6 +574,13 @@ export function AssistantFloatingButton() {
         receipt: actionResult.receipt,
       },
     ]);
+
+    try {
+      Speech.speak('Okay, your appointment is confirmed and locked. Reminder set on your phone.', {
+        language: 'en-IN',
+        rate: 0.95,
+      });
+    } catch {}
   };
 
   const handleDismissProposal = () => {

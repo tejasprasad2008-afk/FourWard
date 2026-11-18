@@ -104,6 +104,12 @@ export interface DoctorBookingResponse {
   cardAccepted?: boolean;
   bookedAt: string;
   cancelledAt?: string;
+  symptoms?: string[];
+  triageSummary?: string;
+  otpCode?: string;
+  arrived?: boolean;
+  approvedByNurse?: boolean;
+  recordsAccessGranted?: boolean;
 }
 
 export interface RescheduleBookingRequest {

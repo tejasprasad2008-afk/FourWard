@@ -9,7 +9,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.anonymous.fourward"
+      "bundleIdentifier": "com.anonymous.fourward",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow FourWard to recognize your speech for hands-free healthcare navigation.",
+        "NSMicrophoneUsageDescription": "Allow FourWard to access your microphone for voice triage and assistant commands."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +23,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.fourward"
+      "package": "com.anonymous.fourward",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -38,12 +45,29 @@
       "expo-video",
       "expo-font",
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow FourWard to access your microphone for voice triage and assistant commands.",
+          "speechRecognitionPermission": "Allow FourWard to recognize your speech for hands-free healthcare navigation."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "sdkVersion": "58.0.0"
+    "sdkVersion": "58.0.0",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f0f340d3-c423-4533-ae33-f58e30c9927c"
+      }
+    }
   }
 }

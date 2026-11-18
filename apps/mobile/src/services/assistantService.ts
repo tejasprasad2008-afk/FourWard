@@ -240,6 +240,141 @@ export async function sendAssistantMessage(
     // API offline - fallback to local rules
   }
 
+  // 0. Conversational Greetings & Casual Inquiries
+  if (/^(?:hi|hello|hey|greetings|good\s*morning|good\s*afternoon|good\s*evening|what'?s\s*up|howdy)\b/i.test(lower)) {
+    const spoken = 'Hello! I am your FourWard healthcare assistant. Tell me what symptoms you are experiencing, or ask me to book a doctor, log a meal, or check your records.';
+    return {
+      isEmergency: false,
+      reply: 'Hello! I am your FourWard healthcare assistant.\n\nHow can I help you today? You can:\n• Describe your symptoms (e.g. "I have back pain", "fever and cold", "stomach pain")\n• Say "Book a cardiologist" or find a specialist\n• Say "Log my lunch" to record calories\n• Say "Refill medicines" or "View my records"',
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: null,
+    };
+  }
+
+  if (/\b(?:who\s*are\s*you|what\s*are\s*you|what\s*can\s*you\s*do|help\s*me)\b/i.test(lower)) {
+    const spoken = 'I am FourWard AI, your clinical triage and hospital care assistant. I can triage your symptoms, schedule OPD consultations with doctors, track your diet, and manage medical records.';
+    return {
+      isEmergency: false,
+      reply: 'I am **FourWard AI**, your clinical triage and hospital care assistant.\n\nHere is what I can do for you:\n1. **Clinical Symptom Triage**: Tell me how you feel, and I will recommend the right department and doctor.\n2. **Doctor Appointments**: Propose and lock OPD tokens with local specialists.\n3. **Diet & Nutrition**: Log meals against your doctor-prescribed regional meal targets.\n4. **Records & Prescriptions**: Access lab reports, check-in checklists, and order medicine refills.',
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: null,
+    };
+  }
+
+  // Clinical Triage: Fever / Cough / Cold / Flu
+  if (/\b(?:fever|cold|cough|chills|flu|sore\s*throat|body\s*ache|temperature)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with an Internal Medicine specialist at Deccan Health Institute at 3:00 PM with Dr. K. Srinivas?';
+    return {
+      isEmergency: false,
+      reply: `I have noted your symptoms: Fever and viral respiratory indicators. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_genmed_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. K. Srinivas',
+        summary: 'Internal Medicine Room 102 at Deccan Health Institute (Fee ₹450 • Today at 03:00 PM)',
+        args: {
+          doctorId: 'doc_genmed_02',
+          doctorName: 'Dr. K. Srinivas',
+          hospitalName: 'Deccan Health Institute',
+          department: 'Internal Medicine',
+          room: 'Room 102',
+          time: '03:00 PM',
+          symptoms: ['Fever', 'Cough', 'Cold symptoms'],
+          triageSummary: 'Fever and cold triage completed via AI Assistant. Referred to Internal Medicine.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
+  }
+
+  // Clinical Triage: Headache / Migraine / Dizziness
+  if (/\b(?:headache|migraine|dizzy|dizziness|head\s*ache|head\s*pain)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with Dr. K. Srinivas at Deccan Health Institute at 3:00 PM for headache evaluation?';
+    return {
+      isEmergency: false,
+      reply: `I have noted your symptoms: Cephalea / headache symptoms. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_headache_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. K. Srinivas',
+        summary: 'Internal Medicine Room 102 at Deccan Health Institute (Fee ₹450 • Today at 03:00 PM)',
+        args: {
+          doctorId: 'doc_genmed_02',
+          doctorName: 'Dr. K. Srinivas',
+          hospitalName: 'Deccan Health Institute',
+          department: 'Internal Medicine',
+          room: 'Room 102',
+          time: '03:00 PM',
+          symptoms: ['Persistent headache', 'Cephalea'],
+          triageSummary: 'Headache triage completed via AI Assistant. Referred to Internal Medicine.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
+  }
+
+  // Clinical Triage: Stomach / Gastric / Abdominal pain
+  if (/\b(?:stomach\s*pain|abdominal|gastric|acidity|vomiting|nausea|loose\s*motion|diarrhea)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with an Internal Medicine specialist at Deccan Health Institute at 3:00 PM with Dr. K. Srinivas?';
+    return {
+      isEmergency: false,
+      reply: `I have noted your gastrointestinal symptoms: Stomach discomfort / gastric distress. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_stomach_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. K. Srinivas',
+        summary: 'Internal Medicine Room 102 at Deccan Health Institute (Fee ₹450 • Today at 03:00 PM)',
+        args: {
+          doctorId: 'doc_genmed_02',
+          doctorName: 'Dr. K. Srinivas',
+          hospitalName: 'Deccan Health Institute',
+          department: 'Internal Medicine',
+          room: 'Room 102',
+          time: '03:00 PM',
+          symptoms: ['Stomach pain', 'Gastric distress'],
+          triageSummary: 'Gastrointestinal triage completed via AI Assistant. Referred to Internal Medicine.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
+  }
+
+  // Clinical Triage: Child / Pediatric Symptoms
+  if (/\b(?:child|baby|infant|pediatric|kid|son|daughter)\b/i.test(lower) && /\b(?:fever|sick|cough|pain|cold)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with a Pediatrics specialist at City Care Hospital with Dr. Ananya Sharma?';
+    return {
+      isEmergency: false,
+      reply: `I have noted pediatric symptoms for your child. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_ped_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. Ananya Sharma',
+        summary: 'Pediatrics Room 105 at City Care Hospital (Fee ₹350 • Today at 04:00 PM)',
+        args: {
+          doctorId: 'doc_ped_01',
+          doctorName: 'Dr. Ananya Sharma',
+          hospitalName: 'City Care Hospital',
+          department: 'Pediatrics',
+          room: 'Room 105',
+          time: '04:00 PM',
+          symptoms: ['Child illness / pediatric evaluation'],
+          triageSummary: 'Pediatric triage completed via AI Assistant. Referred to Pediatrics.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+    };
+  }
+
   // Clinical Triage: Back Pain / Joint / Ortho symptoms
   if (/\b(?:back\s*pain|spine|lumbar|knee\s*pain|joint\s*pain|ortho|bone)\b/i.test(lower)) {
     const spoken = 'Would you like to book an appointment with an Orthopedics specialist in City Care Hospital at 4:30 PM with Dr. Vikram Malhotra?';

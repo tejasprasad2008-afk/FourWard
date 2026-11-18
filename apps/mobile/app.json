@@ -33,6 +33,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withAndroidReleaseSettings",
       "expo-router",
       [
         "expo-splash-screen",
@@ -56,7 +57,7 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": false
     },
     "sdkVersion": "58.0.0",
     "extra": {

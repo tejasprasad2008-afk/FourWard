@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -25,10 +25,12 @@ import { fetchManagedPersons } from '../../services/familyService';
 import { getPatientProfile } from '../../features/onboarding/onboardingStorage';
 import { getDoctorsByDepartment } from '../../services/doctorsData';
 import { fetchDoctorSlots } from '../../services/triageService';
-import {
-  ExpoSpeechRecognitionModule,
-  useSpeechRecognitionEvent,
-} from 'expo-speech-recognition';
+let ExpoSpeechRecognitionModule: any = null;
+try {
+  ExpoSpeechRecognitionModule = require('expo-speech-recognition').ExpoSpeechRecognitionModule;
+} catch {
+  // Gracefully degrade if native speech recognition module is unavailable
+}
 import * as Speech from 'expo-speech';
 
 const QUICK_PROMPTS = [
@@ -75,26 +77,37 @@ export function AssistantFloatingButton() {
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  // Native speech recognition event hooks
-  useSpeechRecognitionEvent('result', (event) => {
-    const transcript = event.results[0]?.transcript;
-    if (transcript) {
-      setInputText(transcript);
+  // Native speech recognition event hooks (guarded against native unlinked states)
+  useEffect(() => {
+    if (!ExpoSpeechRecognitionModule?.addListener) return;
+    try {
+      const subResult = ExpoSpeechRecognitionModule.addListener('result', (event: any) => {
+        const transcript = event?.results?.[0]?.transcript;
+        if (transcript) {
+          setInputText(transcript);
+        }
+      });
+      const subStart = ExpoSpeechRecognitionModule.addListener('start', () => {
+        setIsListening(true);
+      });
+      const subEnd = ExpoSpeechRecognitionModule.addListener('end', () => {
+        setIsListening(false);
+        inputRef.current?.focus();
+      });
+      const subError = ExpoSpeechRecognitionModule.addListener('error', () => {
+        setIsListening(false);
+      });
+
+      return () => {
+        subResult?.remove?.();
+        subStart?.remove?.();
+        subEnd?.remove?.();
+        subError?.remove?.();
+      };
+    } catch {
+      // Safe fallback
     }
-  });
-
-  useSpeechRecognitionEvent('start', () => {
-    setIsListening(true);
-  });
-
-  useSpeechRecognitionEvent('end', () => {
-    setIsListening(false);
-    inputRef.current?.focus();
-  });
-
-  useSpeechRecognitionEvent('error', () => {
-    setIsListening(false);
-  });
+  }, []);
 
   // Flow 1: Book a cardiologist (Dynamic from Family, Doctors, and Slots stores)
   const startCardiologistFlow = async () => {

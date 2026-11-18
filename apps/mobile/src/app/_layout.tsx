@@ -17,7 +17,8 @@ import { colors } from '../theme/tokens';
 import { getPatientProfile, PatientProfile } from '../features/onboarding/onboardingStorage';
 import { OnboardingFlow } from '../features/onboarding/OnboardingFlow';
 
-SplashScreen.preventAutoHideAsync();
+// Safely prevent auto hide without throwing uncaught rejections
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootContent() {
   const [profile, setProfile] = useState<PatientProfile | null>(null);
@@ -73,7 +74,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
+      SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsLoaded, fontError]);
 

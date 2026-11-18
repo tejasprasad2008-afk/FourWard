@@ -1,4 +1,4 @@
-import { getStorageItem, setStorageItem, STORAGE_KEYS } from './storage';
+import { getStorageItem, setStorageItem, STORAGE_KEYS } from './storage.ts';
 
 export interface UserLocation {
   locality: string;

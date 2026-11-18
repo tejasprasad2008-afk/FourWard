@@ -18,6 +18,7 @@ export const STORAGE_KEYS = {
   VISITS_LIST: '@fourward/patient_visits_list',
   ACTIVE_PERSON_ID: '@fourward/active_person_id',
   MANAGED_PERSONS: '@fourward/managed_persons',
+  ABHA_PROFILE: '@fourward/abha_profile',
 } as const;
 
 export type StorageKey = typeof STORAGE_KEYS[keyof typeof STORAGE_KEYS] | string;

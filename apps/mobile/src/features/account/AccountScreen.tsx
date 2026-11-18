@@ -16,6 +16,7 @@ import {
 } from '../onboarding/onboardingStorage';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow';
 import { getStorageItem, setStorageItem } from '../../services/storage';
+import { getAbhaProfile, AbhaProfile, PREFILLED_ABHA_PROTOTYPE } from '../../services/abhaService';
 
 const NOTIFICATIONS_STORAGE_KEY = '@fourward/notifications_enabled';
 
@@ -59,11 +60,19 @@ export function AccountScreen() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [abha, setAbha] = useState<AbhaProfile>(PREFILLED_ABHA_PROTOTYPE);
 
   useEffect(() => {
     getPatientProfile().then(setProfile);
+    getAbhaProfile().then(setAbha);
     getStorageItem<boolean>(NOTIFICATIONS_STORAGE_KEY, true).then(setNotificationsEnabled);
   }, []);
+
+  useEffect(() => {
+    if (isSettingsOpen) {
+      getAbhaProfile().then(setAbha);
+    }
+  }, [isSettingsOpen]);
 
   const handleLanguageChange = async (lang: SupportedLanguage) => {
     const updated = { ...profile, language: lang };
@@ -124,6 +133,40 @@ export function AccountScreen() {
             {isElderly && <Tag variant="danger" label="Senior UI" />}
           </View>
         </View>
+
+        {/* ABHA Digital Health Card Banner */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="ABHA Digital Health ID Card"
+          onPress={() => router.push('/features/abha' as any)}
+          style={[
+            styles.tileFull,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.primary,
+              borderWidth: borders.width,
+              borderRadius: radii.lg,
+              padding: spacing.md,
+              minHeight: minTouchTarget,
+            },
+          ]}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Icon name="check" size={22} tone="primary" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                <Text variant="subhead" color="ink" weight="bold">
+                  ABHA Health ID
+                </Text>
+                <Tag variant="primary" label="ABDM Linked" />
+              </View>
+              <Text variant="caption" color="muted">
+                91-2345-6789-0123 · Kiosk scan & share card
+              </Text>
+            </View>
+            <Icon name="next" size={18} tone="muted" />
+          </View>
+        </Pressable>
 
         {/* 2-Column Tile Grid: My visits, Family, Documents, Settings, Help */}
         <View style={[styles.gridContainer, { gap: spacing.sm }]}>
@@ -360,7 +403,63 @@ export function AccountScreen() {
               />
             </View>
 
-            {/* 4. Redo setup button */}
+            {/* 4. ABHA Health Card & Linking Status Section */}
+            <View
+              style={[
+                styles.abhaSettingsCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: abha.isLinked ? colors.primary : colors.border,
+                  borderWidth: borders.width,
+                  borderRadius: radii.md,
+                  padding: spacing.md,
+                  gap: spacing.xs,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <Icon name="check" size={16} tone={abha.isLinked ? 'primary' : 'muted'} />
+                  <Text variant="caption" color="muted" weight="bold">
+                    ABHA HEALTH CARD
+                  </Text>
+                </View>
+                <Tag
+                  variant={abha.isLinked ? 'primary' : 'default'}
+                  label={abha.isLinked ? 'ABDM Linked' : 'Not Linked'}
+                />
+              </View>
+
+              <View style={{ marginTop: 2 }}>
+                <Text variant="subhead" color="ink" weight="bold">
+                  {abha.fullName || profile.name}
+                </Text>
+                <Text variant="caption" color="muted">
+                  ID: {abha.abhaNumber} · {abha.abhaAddress}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                <Text variant="caption" color={abha.isLinked ? 'primary' : 'muted'} weight="semiBold">
+                  {abha.isLinked ? 'Hospital consent active' : 'Link now for paperless care'}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Manage ABHA digital card"
+                  onPress={() => {
+                    setIsSettingsOpen(false);
+                    router.push('/features/abha' as any);
+                  }}
+                  hitSlop={8}
+                >
+                  <Text variant="caption" color="primary" weight="bold">
+                    Manage card →
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* 5. Redo setup button */}
             <View style={{ marginTop: spacing.xs }}>
               <Button
                 variant="secondary"
@@ -518,6 +617,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   noticeBox: {
+    width: '100%',
+  },
+  abhaSettingsCard: {
     width: '100%',
   },
 });

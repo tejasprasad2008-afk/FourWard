@@ -126,14 +126,18 @@ export function DoctorsScreen({ hasHeader = false }: DoctorsScreenProps) {
   const tabAnim = useRef(new Animated.Value(0)).current;
   const [isEmergencyHighlighted, setIsEmergencyHighlighted] = useState(false);
 
-  const handleTabChange = (newTab: 'find' | 'visits') => {
-    if (newTab === mainTab) return;
-    setMainTab(newTab);
+  // Keep tabAnim synchronized whenever mainTab changes (e.g. from tab tap, booking complete, or deep link)
+  useEffect(() => {
     Animated.timing(tabAnim, {
-      toValue: newTab === 'find' ? 0 : 1,
+      toValue: mainTab === 'find' ? 0 : 1,
       duration: 250,
       useNativeDriver: true,
     }).start();
+  }, [mainTab]);
+
+  const handleTabChange = (newTab: 'find' | 'visits') => {
+    if (newTab === mainTab) return;
+    setMainTab(newTab);
   };
 
   const [visits, setVisits] = useState<DoctorBookingResponse[]>([]);
@@ -636,23 +640,23 @@ export function DoctorsScreen({ hasHeader = false }: DoctorsScreenProps) {
               <Animated.View
                 style={{
                   position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  left: 0,
-                  width: switcherWidth / 2,
+                  top: 3,
+                  bottom: 3,
+                  left: 3,
+                  width: (switcherWidth - 6) / 2,
                   backgroundColor: colors.primary,
                   borderRadius: radii.sm,
                   transform: [
                     {
                       translateX: tabAnim.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [0, switcherWidth / 2],
+                        outputRange: [0, (switcherWidth - 6) / 2],
                       }),
                     },
                     {
                       scaleX: tabAnim.interpolate({
                         inputRange: [0, 0.5, 1],
-                        outputRange: [1, 0.92, 1],
+                        outputRange: [1, 0.96, 1],
                       }),
                     },
                   ],
@@ -671,13 +675,14 @@ export function DoctorsScreen({ hasHeader = false }: DoctorsScreenProps) {
                   borderRadius: radii.sm,
                   minHeight: 44,
                   backgroundColor: 'transparent',
+                  zIndex: 2,
                 },
               ]}
             >
               <Text
                 variant="subhead"
                 color={mainTab === 'find' ? 'surface' : 'ink'}
-                weight={mainTab === 'find' ? 'bold' : 'regular'}
+                weight={mainTab === 'find' ? 'bold' : 'semiBold'}
               >
                 Find doctor
               </Text>
@@ -694,13 +699,14 @@ export function DoctorsScreen({ hasHeader = false }: DoctorsScreenProps) {
                   borderRadius: radii.sm,
                   minHeight: 44,
                   backgroundColor: 'transparent',
+                  zIndex: 2,
                 },
               ]}
             >
               <Text
                 variant="subhead"
                 color={mainTab === 'visits' ? 'surface' : 'ink'}
-                weight={mainTab === 'visits' ? 'bold' : 'regular'}
+                weight={mainTab === 'visits' ? 'bold' : 'semiBold'}
               >
                 My visits
               </Text>

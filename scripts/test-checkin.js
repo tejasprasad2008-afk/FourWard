@@ -1013,6 +1013,59 @@ test('FourWard System Verification Suite', async (suite) => {
       );
     });
   });
+
+  // 21. ABHA Card Linking, Onboarding Cache & Location Safety Verification
+  await suite.test('ABHA Card Linking, Onboarding Cache & Location Safety Verification', async (t) => {
+    const { getAbhaProfile, linkAbha, unlinkAbha, verifyAbhaOtp, saveAbhaProfile } = await import('../apps/mobile/src/services/abhaService.ts');
+    const { getPatientProfile, savePatientProfile } = await import('../apps/mobile/src/features/onboarding/onboardingStorage.ts');
+    const { saveDeviceLocation, getDeviceLocation } = await import('../apps/mobile/src/services/locationStorage.ts');
+
+    await t.test('1. ABHA Profile initializes with pre-filled prototype 14 digits and @abdm handle', async () => {
+      const abha = await getAbhaProfile();
+      assert.ok(abha.abhaNumber, 'ABHA number must be pre-filled');
+      assert.strictEqual(abha.abhaNumber, '91-2345-6789-0123');
+      assert.strictEqual(abha.abhaAddress, 'kiran.verma@abdm');
+      assert.strictEqual(abha.isLinked, true);
+    });
+
+    await t.test('2. Unlinking and re-linking ABHA card with OTP updates and persists state', async () => {
+      const unlinked = await unlinkAbha();
+      assert.strictEqual(unlinked.isLinked, false);
+
+      const isValidOtp = await verifyAbhaOtp('4242');
+      assert.strictEqual(isValidOtp, true);
+
+      const reLinked = await linkAbha({
+        abhaNumber: '91-9876-5432-1098',
+        abhaAddress: 'kiran.v@abdm',
+      });
+      assert.strictEqual(reLinked.isLinked, true);
+      assert.strictEqual(reLinked.abhaNumber, '91-9876-5432-1098');
+      assert.strictEqual(reLinked.abhaAddress, 'kiran.v@abdm');
+    });
+
+    await t.test('3. Onboarding completion persists hasCompletedOnboarding flag in cache', async () => {
+      await savePatientProfile({ hasCompletedOnboarding: true });
+      const cached = await getPatientProfile();
+      assert.strictEqual(cached.hasCompletedOnboarding, true);
+    });
+
+    await t.test('4. Location updates persist cleanly with 2-decimal rounded coordinates', async () => {
+      const updated = saveDeviceLocation({
+        locality: 'Banjara Hills, Hyderabad',
+        latitude: 17.41456,
+        longitude: 78.44219,
+      });
+      assert.strictEqual(updated.locality, 'Banjara Hills, Hyderabad');
+      assert.strictEqual(updated.latitude, 17.41);
+      assert.strictEqual(updated.longitude, 78.44);
+
+      const retrieved = getDeviceLocation();
+      assert.strictEqual(retrieved.locality, 'Banjara Hills, Hyderabad');
+      assert.strictEqual(retrieved.latitude, 17.41);
+      assert.strictEqual(retrieved.longitude, 78.44);
+    });
+  });
 });
 
 

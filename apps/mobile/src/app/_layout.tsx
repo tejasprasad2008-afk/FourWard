@@ -22,15 +22,21 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootContent() {
   const [profile, setProfile] = useState<PatientProfile | null>(null);
-  // Presentation mode: always start from setup / language selection on every app launch
-  const [isOnboardingVisible, setIsOnboardingVisible] = useState(true);
+  // Cached onboarding state: only show onboarding if user has not yet completed setup
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     getPatientProfile().then((p) => {
       setProfile(p);
-      setIsOnboardingVisible(true);
+      setIsOnboardingVisible(!p?.hasCompletedOnboarding);
+      setIsReady(true);
     });
   }, []);
+
+  if (!isReady) {
+    return null;
+  }
 
   return (
     <>
@@ -50,6 +56,7 @@ function RootContent() {
         <Stack.Screen name="features/maternal" />
         <Stack.Screen name="features/family" />
         <Stack.Screen name="features/nurse" />
+        <Stack.Screen name="features/abha" />
         <Stack.Screen name="dev/styleguide" />
         <Stack.Screen name="dev/stress" />
       </Stack>

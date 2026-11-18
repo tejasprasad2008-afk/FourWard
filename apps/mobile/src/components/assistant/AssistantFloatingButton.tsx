@@ -77,6 +77,33 @@ export function AssistantFloatingButton() {
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
+  // Reset conversation to fresh session on every open
+  const resetChatSession = () => {
+    setMessages([
+      {
+        id: `init_${Date.now()}`,
+        sender: 'assistant',
+        text: 'I can operate FourWard for you. Actions require your explicit confirmation before anything happens.',
+      },
+    ]);
+    setInputText('');
+    setActiveProposal(null);
+    setIsLoading(false);
+    setIsEmergencyActive(false);
+    setIsListening(false);
+    try {
+      Speech.stop();
+    } catch {
+      // Safe fallback
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      resetChatSession();
+    }
+  }, [isOpen]);
+
   // Native speech recognition event hooks (guarded against native unlinked states)
   useEffect(() => {
     if (!ExpoSpeechRecognitionModule?.addListener) return;
@@ -621,7 +648,10 @@ export function AssistantFloatingButton() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Open FourWard voice and chat assistant"
-        onPress={() => setIsOpen(true)}
+        onPress={() => {
+          resetChatSession();
+          setIsOpen(true);
+        }}
         style={[
           styles.floatingButton,
           {
@@ -654,6 +684,24 @@ export function AssistantFloatingButton() {
         }
       >
         <View style={{ gap: spacing.sm, maxHeight: 480 }}>
+          {/* New Chat Reset Bar */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 2 }}>
+            <Text variant="caption" color="muted" weight="semiBold">
+              CONVERSATION
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start a fresh chat conversation"
+              onPress={resetChatSession}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2, paddingHorizontal: 4 }}
+            >
+              <Icon name="refresh" size={13} tone="primary" />
+              <Text variant="caption" color="primary" weight="bold">
+                Reset new chat
+              </Text>
+            </Pressable>
+          </View>
+
           {/* Quick Prompts Horizontal Bar */}
           <ScrollView
             horizontal

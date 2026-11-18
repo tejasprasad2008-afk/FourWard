@@ -1,5 +1,5 @@
-import { getStorageItem, setStorageItem, removeStorageItem, STORAGE_KEYS } from '../../services/storage';
-import { updateSelfPersonName } from '../../services/familyService';
+import { getStorageItem, setStorageItem, removeStorageItem, STORAGE_KEYS } from '../../services/storage.ts';
+import { updateSelfPersonName } from '../../services/familyService.ts';
 
 export type SupportedLanguage = 'en' | 'te' | 'hi' | 'ta' | 'kn' | 'ml' | 'mr' | 'bn';
 export type AgeGroup = 'under_35' | '35_59' | '60_plus';

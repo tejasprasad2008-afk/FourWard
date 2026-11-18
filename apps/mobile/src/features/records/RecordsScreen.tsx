@@ -7,6 +7,7 @@ import {
   TextInput,
   ScrollView,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { fontFamilies } from '../../theme/tokens';
@@ -52,6 +53,7 @@ interface RecordsScreenProps {
 export function RecordsScreen({ hasHeader = false }: RecordsScreenProps) {
   const { colors, spacing, radii, borders, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [folders, setFolders] = useState<RecordFolder[]>(DEFAULT_FOLDERS);
@@ -246,6 +248,16 @@ export function RecordsScreen({ hasHeader = false }: RecordsScreenProps) {
                 {item.label}
               </Text>
             </View>
+            {item.id === 'chk_abha' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View ABHA digital health card"
+                onPress={() => router.push('/features/abha' as any)}
+                hitSlop={6}
+              >
+                <Tag label="View ABHA →" variant="primary" />
+              </Pressable>
+            )}
             {item.requiresPaper && (
               <Tag label="Paper copy needed" variant="danger" />
             )}

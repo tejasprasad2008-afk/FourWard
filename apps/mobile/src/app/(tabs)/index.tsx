@@ -341,6 +341,41 @@ export default function HomeScreen() {
               <Icon name="dropdown" size={16} tone="muted" />
             </Pressable>
 
+            {/* 2b. ABHA Digital Health Card Quick Action Bar */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View ABHA Digital Health Card"
+              onPress={() => router.push('/features/abha' as any)}
+              style={[
+                styles.abhaBar,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderWidth: borders.width,
+                  borderRadius: radii.md,
+                  marginTop: spacing.xs,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: spacing.xs,
+                  minHeight: 46,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flex: 1 }}>
+                <Icon name="check" size={16} tone="primary" />
+                <View style={{ flex: 1 }}>
+                  <Text variant="caption" color="primary" weight="bold">
+                    ABHA Health ID • ABDM Linked
+                  </Text>
+                  <Text variant="caption" color="muted" numberOfLines={1}>
+                    91-2345-6789-0123 · Kiosk scan & share ready
+                  </Text>
+                </View>
+              </View>
+              <Text variant="caption" color="primary" weight="bold">
+                View card →
+              </Text>
+            </Pressable>
+
             {/* Live Daily Dashboard Section */}
             <View style={{ marginTop: spacing.sm, gap: spacing.sm }}>
               {/* 1. Today's Upcoming Visit Card (with direct Check-in button) */}
@@ -667,6 +702,11 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   locationBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  abhaBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

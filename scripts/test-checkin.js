@@ -1066,6 +1066,63 @@ test('FourWard System Verification Suite', async (suite) => {
       assert.strictEqual(retrieved.longitude, 78.44);
     });
   });
+
+  // 22. On-Device AI Assistant Conversational Triage & Offline Fallback Verification
+  await suite.test('On-Device AI Assistant Conversational Triage & Offline Fallback Verification', async (t) => {
+    const { sendAssistantMessage } = await import('../apps/mobile/src/services/assistantService.ts');
+
+    await t.test('1. Greetings ("hi", "namaste") return welcoming response with action chips', async () => {
+      const res = await sendAssistantMessage('Hi there');
+      assert.strictEqual(res.isEmergency, false);
+      assert.ok(res.reply.includes('FourWard healthcare assistant'));
+      assert.ok(Array.isArray(res.chips), 'Must return quick action chips');
+      assert.ok(res.chips.some((c) => c.textToSubmit.includes('symptoms')));
+    });
+
+    await t.test('2. ABHA query returns immediateAction to /features/abha', async () => {
+      const res = await sendAssistantMessage('Where is my ABHA card');
+      assert.strictEqual(res.isEmergency, false);
+      assert.ok(res.immediateAction, 'Must return immediateAction for ABHA');
+      assert.strictEqual(res.immediateAction.route, '/features/abha');
+    });
+
+    await t.test('3. Fever & cough triage proposes Internal Medicine consultation', async () => {
+      const res = await sendAssistantMessage('I have a high fever and bad cough');
+      assert.strictEqual(res.isEmergency, false);
+      assert.ok(res.proposal, 'Must return appointment proposal');
+      assert.strictEqual(res.proposal.args.department, 'Internal Medicine');
+      assert.strictEqual(res.proposal.args.doctorName, 'Dr. K. Srinivas');
+    });
+
+    await t.test('4. Knee & joint pain triage proposes Orthopedics consultation', async () => {
+      const res = await sendAssistantMessage('Severe knee pain and joint swelling');
+      assert.strictEqual(res.isEmergency, false);
+      assert.ok(res.proposal, 'Must return appointment proposal');
+      assert.strictEqual(res.proposal.args.department, 'Orthopedics');
+      assert.strictEqual(res.proposal.args.doctorName, 'Dr. Vikram Malhotra');
+    });
+
+    await t.test('5. Cardiology & blood pressure inquiry proposes Cardiology consultation', async () => {
+      const res = await sendAssistantMessage('Need a heart checkup and blood pressure monitoring');
+      assert.strictEqual(res.isEmergency, false);
+      assert.ok(res.proposal, 'Must return appointment proposal');
+      assert.strictEqual(res.proposal.args.department, 'Cardiology');
+      assert.strictEqual(res.proposal.args.doctorName, 'Dr. P. V. Ramana Rao');
+    });
+
+    await t.test('6. Emergency safety trigger returns 108 referral with emergency banner', async () => {
+      const res = await sendAssistantMessage('Patient has severe chest pain and cannot breathe');
+      assert.strictEqual(res.isEmergency, true);
+      assert.ok(res.reply.includes('108'));
+    });
+
+    await t.test('7. General fallback provides informative triage response with interactive chips', async () => {
+      const res = await sendAssistantMessage('What is the parking situation outside the hospital today');
+      assert.strictEqual(res.isEmergency, false);
+      assert.ok(res.reply.length > 20);
+      assert.ok(Array.isArray(res.chips) && res.chips.length > 0, 'Fallback must provide actionable chips');
+    });
+  });
 });
 
 

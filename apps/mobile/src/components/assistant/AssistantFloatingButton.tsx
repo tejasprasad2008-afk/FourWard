@@ -35,6 +35,8 @@ import * as Speech from 'expo-speech';
 
 const QUICK_PROMPTS = [
   'Book a cardiologist',
+  'Check Symptoms',
+  'ABHA Card',
   'Log a meal',
   'Refill medicines',
 ];
@@ -71,7 +73,7 @@ export function AssistantFloatingButton() {
     {
       id: 'init_1',
       sender: 'assistant',
-      text: 'I can operate FourWard for you. Actions require your explicit confirmation before anything happens.',
+      text: 'Hello! I am FourWard AI Assistant. How can I help you today?',
     },
   ]);
 
@@ -83,7 +85,29 @@ export function AssistantFloatingButton() {
       {
         id: `init_${Date.now()}`,
         sender: 'assistant',
-        text: 'I can operate FourWard for you. Actions require your explicit confirmation before anything happens.',
+        text: 'Hello! I am FourWard AI Assistant. How can I help you today?',
+        chips: [
+          {
+            id: 'c_init_symp',
+            label: 'Check Symptoms',
+            onPress: () => handleSend('I have symptoms to check'),
+          },
+          {
+            id: 'c_init_cardio',
+            label: 'Book Cardiologist',
+            onPress: () => handleSend('Book a cardiologist'),
+          },
+          {
+            id: 'c_init_abha',
+            label: 'ABHA Card',
+            onPress: () => handleSend('View my ABHA card'),
+          },
+          {
+            id: 'c_init_refill',
+            label: 'Refill Medicines',
+            onPress: () => handleSend('Refill medicines'),
+          },
+        ],
       },
     ]);
     setInputText('');
@@ -488,6 +512,15 @@ export function AssistantFloatingButton() {
     try {
       const response = await sendAssistantMessage(textToSend, pathname);
 
+      const messageChips: InteractiveChip[] | undefined =
+        response.chips && response.chips.length > 0
+          ? response.chips.map((c) => ({
+              id: c.id,
+              label: c.label,
+              onPress: () => handleSend(c.textToSubmit),
+            }))
+          : undefined;
+
       if (response.isEmergency) {
         setIsEmergencyActive(true);
         setMessages((prev) => [
@@ -497,6 +530,7 @@ export function AssistantFloatingButton() {
             sender: 'assistant',
             text: response.reply,
             isEmergency: true,
+            chips: messageChips,
           },
         ]);
       } else if (response.proposal) {
@@ -507,6 +541,7 @@ export function AssistantFloatingButton() {
             id: `asst_${Date.now()}`,
             sender: 'assistant',
             text: response.reply,
+            chips: messageChips,
           },
         ]);
       } else if (response.immediateAction) {
@@ -517,6 +552,7 @@ export function AssistantFloatingButton() {
             sender: 'assistant',
             text: response.reply,
             actionSummary: response.immediateAction!.summary,
+            chips: messageChips,
           },
         ]);
         setTimeout(() => {
@@ -530,6 +566,7 @@ export function AssistantFloatingButton() {
             id: `asst_${Date.now()}`,
             sender: 'assistant',
             text: response.reply,
+            chips: messageChips,
           },
         ]);
       }

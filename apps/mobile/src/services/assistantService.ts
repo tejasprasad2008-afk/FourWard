@@ -21,12 +21,19 @@ export interface AssistantProposal {
   targetRoute: string;
 }
 
+export interface AssistantResponseChip {
+  id: string;
+  label: string;
+  textToSubmit: string;
+}
+
 export interface AssistantResponse {
   isEmergency: boolean;
   reply: string;
   spokenReply?: string;
   immediateAction?: AssistantImmediateAction | null;
   proposal?: AssistantProposal | null;
+  chips?: AssistantResponseChip[] | null;
 }
 
 const OPENROUTER_API_KEY = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY;
@@ -221,43 +228,97 @@ export async function sendAssistantMessage(
     return openRouterRes;
   }
 
-  // Attempt sync with backend Spine assistant
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2500);
-    const res = await fetch(`${API_BASE_URL}/spine/assistant`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: msg, currentRoute }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
+  // Attempt sync with backend Spine assistant only if an explicit API URL is set or not defaulting to localhost
+  const isLocalhost = API_BASE_URL.includes('localhost') || API_BASE_URL.includes('127.0.0.1');
+  const canAttemptRemote = Boolean(process.env.EXPO_PUBLIC_API_URL) || !isLocalhost;
 
-    if (res.ok) {
-      return (await res.json()) as AssistantResponse;
+  if (canAttemptRemote) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      const res = await fetch(`${API_BASE_URL}/spine/assistant`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg, currentRoute }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        return (await res.json()) as AssistantResponse;
+      }
+    } catch {
+      // API offline - fallback to local rules
     }
-  } catch {
-    // API offline - fallback to local rules
   }
 
   // 0. Conversational Greetings & Casual Inquiries
-  if (/^(?:hi|hello|hey|greetings|good\s*morning|good\s*afternoon|good\s*evening|what'?s\s*up|howdy)\b/i.test(lower)) {
-    const spoken = 'Hello! I am your FourWard healthcare assistant. Tell me what symptoms you are experiencing, or ask me to book a doctor, log a meal, or check your records.';
+  if (/^(?:hi|hello|hey|greetings|namaste|vanakkam|bagunnara|good\s*morning|good\s*afternoon|good\s*evening|what'?s\s*up|howdy|start)\b/i.test(lower)) {
+    const spoken = 'Hello! I am your FourWard healthcare assistant. Tell me what symptoms you are experiencing, or pick an option below.';
     return {
       isEmergency: false,
-      reply: 'Hello! I am your FourWard healthcare assistant.\n\nHow can I help you today? You can:\n• Describe your symptoms (e.g. "I have back pain", "fever and cold", "stomach pain")\n• Say "Book a cardiologist" or find a specialist\n• Say "Log my lunch" to record calories\n• Say "Refill medicines" or "View my records"',
+      reply: 'Hello! I am your **FourWard healthcare assistant**.\n\nI can help you triage symptoms, book OPD doctors across Hyderabad partner hospitals, view your ABHA card, or refill medicines.\n\nWhat would you like to do?',
       spokenReply: spoken,
       immediateAction: null,
       proposal: null,
+      chips: [
+        { id: 'c_greet_symp', label: 'Check Symptoms', textToSubmit: 'I have symptoms to check' },
+        { id: 'c_greet_cardio', label: 'Book Cardiologist', textToSubmit: 'Book a cardiologist' },
+        { id: 'c_greet_abha', label: 'ABHA Health Card', textToSubmit: 'View my ABHA card' },
+        { id: 'c_greet_refill', label: 'Refill Medicines', textToSubmit: 'Refill medicines' },
+        { id: 'c_greet_meal', label: 'Log Lunch (520 kcal)', textToSubmit: 'Log lunch' },
+      ],
     };
   }
 
-  if (/\b(?:who\s*are\s*you|what\s*are\s*you|what\s*can\s*you\s*do|help\s*me)\b/i.test(lower)) {
+  if (/\b(?:who\s*are\s*you|what\s*are\s*you|what\s*can\s*you\s*do|help\s*me|capabilities|features)\b/i.test(lower)) {
     const spoken = 'I am FourWard AI, your clinical triage and hospital care assistant. I can triage your symptoms, schedule OPD consultations with doctors, track your diet, and manage medical records.';
     return {
       isEmergency: false,
-      reply: 'I am **FourWard AI**, your clinical triage and hospital care assistant.\n\nHere is what I can do for you:\n1. **Clinical Symptom Triage**: Tell me how you feel, and I will recommend the right department and doctor.\n2. **Doctor Appointments**: Propose and lock OPD tokens with local specialists.\n3. **Diet & Nutrition**: Log meals against your doctor-prescribed regional meal targets.\n4. **Records & Prescriptions**: Access lab reports, check-in checklists, and order medicine refills.',
+      reply: 'I am **FourWard AI**, your clinical triage and hospital care assistant.\n\nHere is what I can do for you:\n1. **Clinical Symptom Triage**: Tell me how you feel, and I will recommend the right department and doctor.\n2. **Doctor Appointments**: Propose and lock OPD tokens with local specialists.\n3. **ABHA National Health ID**: Access your digital Ayushman Bharat health card and QR code.\n4. **Diet & Nutrition**: Log meals against your doctor-prescribed regional meal targets.\n5. **Records & Prescriptions**: Access lab reports, check-in checklists, and order medicine refills.',
       spokenReply: spoken,
+      immediateAction: null,
+      proposal: null,
+      chips: [
+        { id: 'c_help_symp', label: 'Check Symptoms', textToSubmit: 'I have symptoms to check' },
+        { id: 'c_help_docs', label: 'Browse Doctors', textToSubmit: 'doctors' },
+        { id: 'c_help_abha', label: 'ABHA Card', textToSubmit: 'View my ABHA card' },
+        { id: 'c_help_meds', label: 'Refill Medicines', textToSubmit: 'Refill medicines' },
+      ],
+    };
+  }
+
+  // ABHA National Health Card linking & viewing
+  if (/\b(?:abha|ayushman|abdm|health\s*id|health\s*card|14\s*digit)\b/i.test(lower)) {
+    return {
+      isEmergency: false,
+      reply: 'Your ABHA Health Account (91-2345-6789-0123 • kiran.verma@abdm) is linked and active. Opening your ABHA digital card now.',
+      immediateAction: {
+        toolName: 'open_abha',
+        route: '/features/abha',
+        summary: 'Opening ABHA National Health Card',
+      },
+      proposal: null,
+      chips: [
+        { id: 'c_abha_rec', label: 'View OPD Records', textToSubmit: 'records' },
+        { id: 'c_abha_doc', label: 'Find Partner Doctor', textToSubmit: 'doctors' },
+      ],
+    };
+  }
+
+  // Symptom overview inquiry
+  if (/\b(?:check\s*symptoms|symptom|symptoms|triage|not\s*feeling\s*well|sick|unwell)\b/i.test(lower)) {
+    return {
+      isEmergency: false,
+      reply: 'Please tell me what symptoms you are experiencing, or tap a common category below to start triage:',
+      spokenReply: 'Please tell me your symptoms or choose a category below.',
+      chips: [
+        { id: 'c_s_fever', label: 'Fever / Cough / Cold', textToSubmit: 'I have fever and cold' },
+        { id: 'c_s_head', label: 'Headache / Dizziness', textToSubmit: 'I have headache' },
+        { id: 'c_s_back', label: 'Back / Joint Pain', textToSubmit: 'I have back pain' },
+        { id: 'c_s_stomach', label: 'Stomach / Gastric Pain', textToSubmit: 'I have stomach pain' },
+        { id: 'c_s_cardio', label: 'Heart / BP Checkup', textToSubmit: 'Book a cardiologist' },
+      ],
       immediateAction: null,
       proposal: null,
     };
@@ -376,11 +437,11 @@ export async function sendAssistantMessage(
   }
 
   // Clinical Triage: Back Pain / Joint / Ortho symptoms
-  if (/\b(?:back\s*pain|spine|lumbar|knee\s*pain|joint\s*pain|ortho|bone)\b/i.test(lower)) {
+  if (/\b(?:back\s*pain|spine|lumbar|knee\s*pain|joint\s*pain|ortho|bone|fracture|neck\s*pain|shoulder\s*pain|arthritis|sprain)\b/i.test(lower)) {
     const spoken = 'Would you like to book an appointment with an Orthopedics specialist in City Care Hospital at 4:30 PM with Dr. Vikram Malhotra?';
     return {
       isEmergency: false,
-      reply: `I have noted your symptoms: Back pain (possible postural strain). \n\n${spoken}`,
+      reply: `I have noted your symptoms: Joint / orthopedic discomfort. \n\n${spoken}`,
       spokenReply: spoken,
       immediateAction: null,
       proposal: {
@@ -395,11 +456,111 @@ export async function sendAssistantMessage(
           department: 'Orthopedics',
           room: 'Room 204',
           time: '04:30 PM',
-          symptoms: ['Back pain', 'Postural strain', 'Duration: 2 days'],
-          triageSummary: 'Back pain triage completed via AI Assistant. Referred to Orthopedics.',
+          symptoms: ['Back / Joint pain', 'Postural strain', 'Duration: 2 days'],
+          triageSummary: 'Orthopedic triage completed via AI Assistant. Referred to Orthopedics.',
         },
         targetRoute: '/(tabs)/doctors',
       },
+      chips: [
+        { id: 'c_ortho_yes', label: 'Confirm Slot (04:30 PM)', textToSubmit: 'yes' },
+        { id: 'c_ortho_diff', label: 'Different Doctor', textToSubmit: 'different doctor' },
+      ],
+    };
+  }
+
+  // Clinical Triage: Cardiology / Blood Pressure / Cardiovascular symptoms
+  if (/\b(?:chest\s*discomfort|heart|cardio|cardiologist|blood\s*pressure|high\s*bp|hypertension|palpitation|palpitations|cholesterol)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with Dr. P. V. Ramana Rao in Cardiology at City Care Hospital?';
+    return {
+      isEmergency: false,
+      reply: `I have noted cardiovascular indicators. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_cardio_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. P. V. Ramana Rao',
+        summary: 'Cardiology Room 204 at City Care Hospital (Fee ₹500 • Estimated wait 35 min)',
+        args: {
+          doctorId: 'doc_cardio_01',
+          doctorName: 'Dr. P. V. Ramana Rao',
+          hospitalName: 'City Care Hospital',
+          department: 'Cardiology',
+          room: 'Room 204',
+          time: '11:00 AM',
+          symptoms: ['Cardiovascular evaluation', 'Blood pressure monitoring'],
+          triageSummary: 'Cardiology triage completed via AI Assistant. Referred to Cardiology.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+      chips: [
+        { id: 'c_cardio_yes', label: 'Confirm Slot (11:00 AM)', textToSubmit: 'yes' },
+        { id: 'c_cardio_alt', label: 'Different Doctor', textToSubmit: 'different doctor' },
+      ],
+    };
+  }
+
+  // Clinical Triage: ENT / Ear / Nose / Throat symptoms
+  if (/\b(?:ear\s*pain|ear|throat|tonsils|sinus|hearing|ent|nose\s*bleed)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with Dr. Mohd. Arif Pasha in ENT at Metro Speciality Hospital?';
+    return {
+      isEmergency: false,
+      reply: `I have noted ENT symptoms: Ear, nose, or throat discomfort. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_ent_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. Mohd. Arif Pasha',
+        summary: 'ENT Room 115 at Metro Speciality Hospital (Fee ₹450 • Estimated wait 18 min)',
+        args: {
+          doctorId: 'doc_ent_06',
+          doctorName: 'Dr. Mohd. Arif Pasha',
+          hospitalName: 'Metro Speciality Hospital',
+          department: 'ENT',
+          room: 'Room 115',
+          time: '10:30 AM',
+          symptoms: ['ENT evaluation', 'Ear / Throat discomfort'],
+          triageSummary: 'ENT triage completed via AI Assistant. Referred to ENT.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+      chips: [
+        { id: 'c_ent_yes', label: 'Confirm Slot (10:30 AM)', textToSubmit: 'yes' },
+        { id: 'c_ent_alt', label: 'Different Doctor', textToSubmit: 'different doctor' },
+      ],
+    };
+  }
+
+  // Clinical Triage: Gynecology / Maternal / Pregnancy symptoms
+  if (/\b(?:pregnancy|pregnant|gynec|gynecologist|maternal|trimester|obstetric|period|cramps)\b/i.test(lower)) {
+    const spoken = 'Would you like to book an appointment with Dr. Sunita Kulkarni in Gynecology at Starlight Maternity Clinic?';
+    return {
+      isEmergency: false,
+      reply: `I have noted maternal and gynecology health inquiries. \n\n${spoken}`,
+      spokenReply: spoken,
+      immediateAction: null,
+      proposal: {
+        id: `prop_gynec_${Date.now()}`,
+        toolName: 'book_appointment',
+        title: 'Book OPD Token with Dr. Sunita Kulkarni',
+        summary: 'Gynecology Room 108 at Starlight Maternity Clinic (Fee ₹550 • Estimated wait 28 min)',
+        args: {
+          doctorId: 'doc_gynec_04',
+          doctorName: 'Dr. Sunita Kulkarni',
+          hospitalName: 'Starlight Maternity Clinic',
+          department: 'Gynecology',
+          room: 'Room 108',
+          time: '11:30 AM',
+          symptoms: ['Gynecology evaluation', 'Maternal health consultation'],
+          triageSummary: 'Gynecology triage completed via AI Assistant. Referred to Gynecology.',
+        },
+        targetRoute: '/(tabs)/doctors',
+      },
+      chips: [
+        { id: 'c_gynec_yes', label: 'Confirm Slot (11:30 AM)', textToSubmit: 'yes' },
+        { id: 'c_gynec_mat', label: 'Maternal Care Plan', textToSubmit: 'maternal' },
+      ],
     };
   }
 
@@ -612,8 +773,16 @@ export async function sendAssistantMessage(
 
   return {
     isEmergency: false,
-    reply: 'I can help you find doctors, view medical reports, order refills, track region-aware meals, or inspect maternal NIS milestones. What would you like to do?',
+    reply: `I have noted: "${msg}".\n\nI can help guide your care pathway across Hyderabad partner hospitals, triage symptoms, or access your ABHA health ID.\n\nChoose an option below:`,
+    spokenReply: 'How can I assist your hospital visit today?',
     immediateAction: null,
     proposal: null,
+    chips: [
+      { id: 'c_fb_symp', label: 'Check Symptoms', textToSubmit: 'I have symptoms to check' },
+      { id: 'c_fb_docs', label: 'Browse Doctors', textToSubmit: 'doctors' },
+      { id: 'c_fb_cardio', label: 'Book Cardiologist', textToSubmit: 'Book a cardiologist' },
+      { id: 'c_fb_abha', label: 'ABHA Health Card', textToSubmit: 'View my ABHA card' },
+      { id: 'c_fb_meds', label: 'Refill Medicines', textToSubmit: 'Refill medicines' },
+    ],
   };
 }
